@@ -54,7 +54,9 @@ export class DefaultInterceptor implements HttpInterceptor {
             const graqhQLErrors = response.body.errors;
             if (graqhQLErrors && Array.isArray(graqhQLErrors)) {
                 const firstCode: string = graqhQLErrors[0].extensions.code;
-                if (firstCode === 'FORBIDDEN') {
+                if (firstCode === 'PERSISTED_QUERY_NOT_FOUND' || firstCode === 'PERSISTED_QUERY_NOT_SUPPORTED') {
+                    // Expected: the Apollo link re-sends the query with the full document.
+                } else if (firstCode === 'FORBIDDEN') {
                     // auto logout needed?
                 } else if (firstCode === 'CHANNEL_NOT_FOUND') {
                     const message = graqhQLErrors.map(err => err.message).join('\n');

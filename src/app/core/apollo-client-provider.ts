@@ -11,6 +11,8 @@ import { Request } from 'express';
 import { environment } from '../../environments/environment';
 import possibleTypesResult from '../common/introspection-results';
 
+import { createPersistedGetLink } from './persisted-query-link';
+
 const STATE_KEY = makeStateKey<any>('apollo.state');
 let apolloCache: InMemoryCache;
 
@@ -122,14 +124,16 @@ export function apolloOptionsFactory(
         });
     });
     const middleware = new ApolloLink((operation, forward) => {
+        // Satisfies Apollo Server's CSRF prevention, which rejects a "simple" GET request.
+        let headers = new HttpHeaders().set('apollo-require-preflight', 'true');
         if (isPlatformBrowser(platformId)) {
-            operation.setContext({
-                headers: new HttpHeaders().set(
-                    'Authorization',
-                    `Bearer ${localStorage.getItem(AUTH_TOKEN_KEY) || null}`,
-                ),
-            });
+            const token = localStorage.getItem(AUTH_TOKEN_KEY);
+            // An anonymous request carries no Authorization header, so that HTTP caches can serve it.
+            if (token) {
+                headers = headers.set('Authorization', `Bearer ${token}`);
+            }
         }
+        operation.setContext({ headers });
         return forward(operation);
     });
 
@@ -150,6 +154,6 @@ export function apolloOptionsFactory(
         cache: apolloCache,
         ssrMode: true,
         ssrForceFetchDelay: 500,
-        link: ApolloLink.from([middleware, afterware, http]),
+        link: ApolloLink.from([middleware, createPersistedGetLink(), afterware, http]),
     };
 }

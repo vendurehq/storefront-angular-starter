@@ -17,6 +17,12 @@ The app is built with the [Angular CLI](https://github.com/angular/angular-cli),
 3. Make sure you have a local Vendure instance running a `http://localhost:3000`.
 4. Open `http://localhost:4201` to see the storefront app running.
 
+## HTTP caching of queries
+
+Shop API queries are sent as GET requests using [automatic persisted queries](https://www.apollographql.com/docs/apollo-server/performance/apq): the URL carries the variables and the SHA-256 of the document, so an HTTP cache in front of your Vendure server can store the response. If the server does not know the hash yet, the query is sent again as a POST with the full document. Mutations are always POST.
+
+A server with persisted queries disabled keeps working: the storefront switches to POST. A cache in front of your server must not cache requests that carry an `Authorization` header or a session cookie (a later mutation would leave them stale), and must keep channel tokens apart. It must also not store a response that sets a cookie or returns an auth token header.
+
 ## Code generation
 
 This project uses [graphql-code-generator](https://www.graphql-code-generator.com/) to generate TypeScript types based on the Vendure GraphQL API. To update the types, first change the `schema` property of [codegen.yml](./codegen.yml) to point to your local Vendure server, and then run the `generate-types` npm script.

@@ -58,6 +58,7 @@
                   "with": "src/environments/environment.prod.ts"
                 }
               ],
+              "allowedCommonJsDependencies": ["js-sha256"],
               "optimization": true,
               "outputHashing": "all",
               "sourceMap": false,
