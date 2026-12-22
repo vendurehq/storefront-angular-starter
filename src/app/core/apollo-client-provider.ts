@@ -11,7 +11,7 @@ import { Request } from 'express';
 import { environment } from '../../environments/environment';
 import possibleTypesResult from '../common/introspection-results';
 
-import { createPersistedGetLink } from './persisted-query-link';
+import { createAnonymousSessionLink, createPersistedGetLink, operationOf } from './persisted-query-link';
 
 const STATE_KEY = makeStateKey<any>('apollo.state');
 let apolloCache: InMemoryCache;
@@ -114,11 +114,17 @@ export function apolloOptionsFactory(
     const afterware = new ApolloLink((operation, forward) => {
         return forward(operation).map((response) => {
             const context = operation.getContext();
+            const { type, rootFields } = operationOf(operation.query);
             const authHeader = context.response.headers.get('vendure-auth-token');
-            if (authHeader && isPlatformBrowser(platformId)) {
-                // If the auth token has been returned by the Vendure
-                // server, we store it in localStorage
-                localStorage.setItem(AUTH_TOKEN_KEY, authHeader);
+            // Only a mutation starts a session worth keeping.
+            if (type === 'mutation' && isPlatformBrowser(platformId)) {
+                if (rootFields.includes('logout')) {
+                    localStorage.removeItem(AUTH_TOKEN_KEY);
+                } else if (authHeader) {
+                    // If the auth token has been returned by the Vendure
+                    // server, we store it in localStorage
+                    localStorage.setItem(AUTH_TOKEN_KEY, authHeader);
+                }
             }
             return response;
         });
@@ -154,6 +160,6 @@ export function apolloOptionsFactory(
         cache: apolloCache,
         ssrMode: true,
         ssrForceFetchDelay: 500,
-        link: ApolloLink.from([middleware, createPersistedGetLink(), afterware, http]),
+        link: ApolloLink.from([middleware, createAnonymousSessionLink(), createPersistedGetLink(), afterware, http]),
     };
 }
