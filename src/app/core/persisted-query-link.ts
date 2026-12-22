@@ -15,8 +15,10 @@ export function createPersistedGetLink(): ApolloLink {
         sha256: (document: string) => sha256(document),
         useGETForHashedQueries: true,
     });
-    // Translates the context set above into the options of the apollo-angular HttpLink. Every
-    // option is assigned on each pass, so that a retried query does not stay a GET.
+    // The persisted query link describes the request in `context.http` and `context.fetchOptions`,
+    // but the apollo-angular HttpLink reads `method`, `includeQuery` and `includeExtensions` from
+    // the context itself. Every option is assigned on each pass, so a retried query does not stay
+    // a GET.
     const httpOptionsLink = new ApolloLink((operation, forward) => {
         const { http, fetchOptions } = operation.getContext();
         operation.setContext({
