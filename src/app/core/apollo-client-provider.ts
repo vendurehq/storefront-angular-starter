@@ -116,6 +116,7 @@ export function apolloOptionsFactory(
             const context = operation.getContext();
             const { type, rootFields } = operationOf(operation.query);
             const authHeader = context.response.headers.get('vendure-auth-token');
+            const sent = context.headers?.get('Authorization');
             // Only a mutation starts a session worth keeping.
             if (type === 'mutation' && isPlatformBrowser(platformId)) {
                 if (rootFields.includes('logout')) {
@@ -124,6 +125,11 @@ export function apolloOptionsFactory(
                     // If the auth token has been returned by the Vendure
                     // server, we store it in localStorage
                     localStorage.setItem(AUTH_TOKEN_KEY, authHeader);
+                }
+            } else if (sent && authHeader !== null && isPlatformBrowser(platformId)) {
+                // The server no longer accepts the token. A newer login is left in place.
+                if (sent === `Bearer ${localStorage.getItem(AUTH_TOKEN_KEY)}`) {
+                    localStorage.removeItem(AUTH_TOKEN_KEY);
                 }
             }
             return response;

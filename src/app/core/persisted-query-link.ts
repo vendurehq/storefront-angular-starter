@@ -6,6 +6,14 @@ import { DocumentNode, Kind, OperationDefinitionNode } from 'graphql';
 
 // Vendure creates a session in order to answer these, and they are empty without one.
 const SESSION_FIELDS = ['activeOrder', 'activeCustomer'];
+// Queries for these belong to one visitor's session or order.
+const POST_ONLY_FIELDS = [
+    ...SESSION_FIELDS,
+    'orderByCode',
+    'eligibleShippingMethods',
+    'eligiblePaymentMethods',
+    'nextOrderStates',
+];
 
 export function operationOf(query: DocumentNode): { type: string; rootFields: string[] } {
     const { operation, selectionSet } = getMainDefinition(query) as OperationDefinitionNode;
@@ -35,7 +43,7 @@ export function createAnonymousSessionLink(): ApolloLink {
  * Sends queries as GET requests carrying only the SHA-256 of the document (automatic persisted
  * queries), so that HTTP caches can store the responses. A query the server does not know yet, or
  * cannot accept as a persisted query, is sent as a POST with the full document. Mutations are
- * always POST, as are requests with an auth token and order lookups by code.
+ * always POST, as are requests with an auth token and session, checkout and order lookup queries.
  */
 export function createPersistedGetLink(): ApolloLink {
     // The hash is computed synchronously: server-side rendering does not wait for Web Crypto.
@@ -58,14 +66,14 @@ export function createPersistedGetLink(): ApolloLink {
     });
 
     // A request with an auth token is never served from a shared cache, and an order code belongs
-    // in a request body rather than a URL.
+    // in a request body rather than a URL. Session and checkout queries are per visitor.
     return ApolloLink.split(
         operation => {
             const { type, rootFields } = operationOf(operation.query);
             return (
                 type === 'query' &&
                 !operation.getContext().headers?.has('Authorization') &&
-                !rootFields.includes('orderByCode')
+                !rootFields.some(field => POST_ONLY_FIELDS.includes(field))
             );
         },
         ApolloLink.from([persistedQueryLink, httpOptionsLink]),
